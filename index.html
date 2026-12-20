@@ -246,6 +246,35 @@ let data=g.getImageData(0,0,96,112).data,w=1.46,h=1.7;
 box(x,y,z,w+.17,h+.17,.15,dark);box(x,y,z+.085,w+.07,h+.07,.035,gold);
 for(let j=0;j<112;j+=2)for(let i=0;i<96;i+=2){let k=(j*96+i)*4,col='#'+[data[k],data[k+1],data[k+2]].map(v=>v.toString(16).padStart(2,'0')).join(''),X=x-w/2+i*w/96,Y=y+h/2-j*h/112,Z=z+.11,dx=w*2/96,dy=h*2/112;quad([X,Y,Z],[X+dx,Y,Z],[X+dx,Y-dy,Z],[X,Y-dy,Z],[0,0,1],col)}
 }
+// Fenerbahçe framed wall art
+frame(-7.76,2.48,-1.15,Math.PI/2,()=>{
+let c=document.createElement('canvas');c.width=320;c.height=200;let g=c.getContext('2d');
+let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+let circle=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()};
+let poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+rect(0,0,320,200,'#172844');
+for(let i=0;i<16;i++)rect(i*20,0,10,200,i%2?'#20314e':'#253651');
+rect(0,0,320,5,'#e9bb44');rect(0,195,320,5,'#e9bb44');
+circle(91,100,76,'#eac359');circle(91,100,73,'#152a4c');circle(91,100,61,'#d4493c');circle(91,100,53,'#f1cc49');
+g.save();g.beginPath();g.arc(91,100,50,0,Math.PI*2);g.clip();
+for(let i=0;i<6;i++)rect(39+i*18,45,9,110,'#1c3157');
+g.restore();
+// Green oak leaf across the striped field
+poly([[65,133],[74,111],[69,102],[82,102],[76,90],[88,92],[86,77],[97,83],[109,64],[113,84],[127,78],[120,96],[130,96],[118,107],[122,114],[103,119],[89,130]],'#347443');
+g.strokeStyle='#d3c578';g.lineWidth=2;g.beginPath();g.moveTo(62,139);g.lineTo(110,77);g.stroke();
+function arcText(txt,r,start,end){g.font='bold 9px Georgia';g.fillStyle='#fff0bb';g.textAlign='center';g.textBaseline='middle';[...txt].forEach((ch,i)=>{let a=start+(end-start)*i/(txt.length-1);g.save();g.translate(91+Math.cos(a)*r,100+Math.sin(a)*r);g.rotate(a+Math.PI/2);g.fillText(ch,0,0);g.restore()})}
+arcText('FENERBAHÇE',67,Math.PI*1.16,Math.PI*1.84);
+g.fillStyle='#fff0bb';g.font='bold 10px Georgia';g.textAlign='center';g.fillText('1907',91,167);
+g.textBaseline='alphabetic';g.textAlign='center';g.fillStyle='#ffdc69';g.font='bold 23px Georgia';g.fillText('FENERBAHÇE',235,90,142);
+g.fillStyle='#f6e4ab';g.font='bold 12px Georgia';g.fillText('SPOR KULÜBÜ',235,111,132);
+rect(183,121,104,2,'#d2a840');g.font='italic 18px Georgia';g.fillText('1907',235,145);
+let pix=g.getImageData(0,0,320,200).data,w=3.25,h=2.03,z=.13;
+box(0,0,0,w+.22,h+.22,.18,dark);box(0,0,.088,w+.11,h+.11,.045,gold);
+for(let j=0;j<200;j+=4)for(let i=0;i<320;i+=4){
+let k=(j*320+i)*4,col='#'+[pix[k],pix[k+1],pix[k+2]].map(v=>v.toString(16).padStart(2,'0')).join(''),x=-w/2+i*w/320,y=h/2-j*h/200,dx=w/80,dy=h/50;
+quad([x,y,z],[x+dx,y,z],[x+dx,y-dy,z],[x,y-dy,z],[0,0,1],col)
+}
+});
 portrait(-2.8,2.55,-10.68,'atatürk');portrait(2.8,2.55,-10.68,'fatih');
 // Turkish literature shelf
 function paintedLabel(lines,w,h,z){let c=document.createElement('canvas');c.width=256;c.height=64;let g=c.getContext('2d');g.fillStyle='#49301e';g.fillRect(0,0,256,64);g.fillStyle='#f3d298';g.textAlign='center';g.font='bold 19px Georgia';lines.forEach((s,i)=>g.fillText(s,128,24+i*25,246));let a=g.getImageData(0,0,256,64).data;
