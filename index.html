@@ -44,6 +44,20 @@
 #socialStatus{display:none;position:fixed;z-index:22;top:20%;left:50%;transform:translateX(-50%);background:#492717eb;color:#ffe3a8;border:1px solid #e8a751;border-radius:14px;padding:12px 20px;text-align:center;pointer-events:none;font-weight:800}
 #socialSplash{display:none;position:fixed;z-index:21;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#d8984315 35%,#ad582b70);box-shadow:inset 0 0 90px #a45c2d88}
 </style>
+
+<style>
+#extraPanel{display:none;position:fixed;inset:0;z-index:26;background:#1e140cb8;place-items:center;pointer-events:auto}
+#extraPanel .extraCard{width:min(480px,94vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#493121,#271a13);border:2px solid #b58850;border-radius:18px;padding:20px;color:#ffe1ad}
+#extraPanel h2{font-family:Georgia;margin:0 0 10px}#extraPanel input,#extraPanel select{width:100%;padding:9px;border:1px solid #ab8050;border-radius:8px;background:#2d1d13;color:#ffe1ad;margin:6px 0}
+#extraPanel button{margin:5px 3px}#chatLog{max-height:40vh;overflow:auto;overflow-wrap:anywhere}#chatLog p{margin:5px 0}
+.playerTag{position:fixed;transform:translate(-50%,-100%);z-index:8;pointer-events:none;background:#2b1a10dd;border:1px solid #c8a36e;border-radius:8px;padding:3px 8px;color:#ffe6b7;font:800 12px system-ui;text-shadow:0 1px 2px #000;white-space:nowrap}
+#chatToast{position:fixed;left:16px;bottom:110px;z-index:12;pointer-events:none;width:min(310px,65vw);font:600 13px system-ui;color:#ffe7bb;text-shadow:0 1px 4px #000}
+#chatToast p{background:#2c1a11df;border-radius:7px;padding:5px 9px;margin:4px 0;overflow-wrap:anywhere}
+#broomView{display:none;position:fixed;bottom:0;right:7%;width:140px;height:190px;z-index:11;pointer-events:none;transform-origin:80% 90%;animation:broomMove .42s ease-in-out infinite alternate}
+@keyframes broomMove{from{transform:rotate(-13deg)}to{transform:rotate(14deg)}}
+#keyHelp{position:fixed;bottom:53px;left:50%;transform:translateX(-50%);z-index:7;background:#332215dd;border:1px solid #b88a50;border-radius:8px;padding:4px 9px;color:#ffdda1;font:700 12px system-ui;pointer-events:none;white-space:nowrap}
+</style>
+
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -494,6 +508,7 @@ if(p.lie)hip=p.lifted?.95:.24;
 let root=mul(mul(modelMatrix(p.x,hip,p.z,p.a),rotateX(p.lie?Math.PI/2:0)),new Float32Array([scale,0,0,0,0,scale,0,0,0,0,scale,0,0,0,0,1]));
 function part(mesh,matrix){gl.uniformMatrix4fv(modelLoc,false,matrix);meshDraw(mesh)}
 part(m.body,root);
+if(p.uniform!==undefined&&uniformMeshes[p.uniform])part(uniformMeshes[p.uniform],root);
 part(m.head,mul(mul(root,translation(0,.60,0)),rotateY(p.seated?(p.talk||0)+Math.sin(performance.now()*.00065+k)*.12:0)));
 for(let side of [-1,1]){
 let swing=side*walk*.55,legAngle=p.rise!==undefined?Math.PI/2*(1-p.rise):p.seated?Math.PI/2:swing;
@@ -1303,7 +1318,7 @@ let ratio=graphicsRatio(t),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=
 beginGraphics(w,h,t);
 let frac=1-remaining/150,even=Math.max(0,(frac-.65)/.35);gl.clearColor(.64+even*.10,.75-even*.14,.79-even*.22,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
 if(tintLoc){let morning=Math.max(0,1-frac/.3);gl.uniform3f(tintLoc,1,1-morning*.055-even*.12,1-morning*.13-even*.2)}
-let vp=camera(player.x,socialDown()?.32:1.58,player.z,player.yaw,player.pitch,w/h);gl.uniformMatrix4fv(u,false,vp);movingScene();presentGraphics(w,h);renderSocialFx(vp);
+let vp=camera(player.x,socialDown()?.32:1.58,player.z,player.yaw,player.pitch,w/h);gl.uniformMatrix4fv(u,false,vp);movingScene();drawTeaDebris(vp);presentGraphics(w,h);renderSocialFx(vp);
 tables.forEach(([x,z],i)=>{let el=tablesMarkers[i],o=orders[i];el.textContent=o?.left>0?(o.arrive<arrivalLimit(o)?'Yerleşiyor':(o.ashRequest&&!o.ashReady?'Küllük rica ederim':recipe(o.id).icon+' Masa '+(i+1))):'';place(el,vp,x,2.13,z,o?.left>0)});
 Object.entries(staffMarks).forEach(([key,el])=>{let a=staffActors[key];place(el,vp,a.x,2.08,a.z,!!hired[key]&&!scenePhase)});
 chatMarks.forEach((el,i)=>{let o=orders[i],m=o?.members?.[0],on=!!o?.left&&o.arrive>=arrivalLimit(o)&&o.members?.length>1;
@@ -1425,7 +1440,7 @@ gl.uniformMatrix4fv(modelLoc,false,identity);
 }
 movingScene=function(){original.movingScene();drawOnlinePlayers()};
 function tickOnline(t){
-socialTick();if(!onlineUI.session)return;
+keyboardTick();socialTick();if(!onlineUI.session)return;
 if(!socialDown()&&t-onlineUI.lastPose>140){onlineUI.lastPose=t;post('pose',{pose:player}).catch(()=>{})}
 if(onlineUI.session.host&&t-onlineUI.lastPublish>180){onlineUI.lastPublish=t;publish()}
 }
@@ -1443,9 +1458,11 @@ ev.addEventListener('state',e=>{if(online.guest)applyState(JSON.parse(e.data))})
 ev.addEventListener('command',e=>handleCommand(JSON.parse(e.data)));
 ev.addEventListener('mini',e=>receiveMini(JSON.parse(e.data)));
 ev.addEventListener('splash',e=>receiveSplash(JSON.parse(e.data)));
+ev.addEventListener('shards',e=>receiveShards(JSON.parse(e.data)));
+ev.addEventListener('chat',e=>addChat(JSON.parse(e.data)));
 ev.addEventListener('closed',e=>disconnectLocal(JSON.parse(e.data).message));
 ev.onerror=()=>{if(onlineUI.session)onlineStatus.textContent='Bağlantı yeniden deneniyor…'};
-ev.onopen=()=>{onlineStatus.textContent='Bağlandı · Oda '+s.room;updateOnlineLabel()};
+ev.onopen=()=>{syncPlayerProfile();onlineStatus.textContent='Bağlandı · Oda '+s.room;updateOnlineLabel()};
 }
 const onlineBox=document.createElement('div');onlineBox.id='onlineBox';onlineBox.style.cssText='display:none;position:fixed;inset:0;z-index:20;background:#160f09bb;place-items:center;pointer-events:auto';
 onlineBox.innerHTML='<section class="sheet" style="width:min(480px,94vw);padding:24px;border:1px solid #b58650;border-radius:18px;background:#352319;color:#ffe0ac"><h2 style="font-family:Georgia">Çevrimiçi oyun</h2><p id="onlineStatus" role="status"></p><div id="onlineForm"><label>Sunucu adresi <input id="serverAddress" placeholder="https://oyun-adresi" style="display:block;width:100%;padding:8px;margin:6px 0 12px"></label><button id="createRoom">Oda kur</button><hr><label>Oda kodu <input id="roomCode" maxlength="8" placeholder="8 karakter" style="padding:8px;width:100%;margin:6px 0"></label><button id="joinRoom">Odaya katıl</button></div><button id="leaveRoom" style="display:none">Odadan ayrıl</button> <button id="closeOnline">Kapat</button><p style="font-size:12px">En fazla 4 kişi. Oda sahibi oyunu açık tutmalıdır.</p></section>';
@@ -1514,7 +1531,7 @@ function sButton(label,act,disabled=false){return '<button data-s="'+act+'" '+(d
 function renderSocial(){
 let content='';
 if(socialPage==='menu'){
-content=socialHead('Arkadaş masaları')+'<p>Oyun masaları odadaki herkesle eşitlenir.</p><div class="sRow">'+sButton('🎲 Tavla','tavla')+sButton('🀄 Okey','okey')+sButton('☕ Çay şakası','prank')+'</div>'+
+content=socialHead('Arkadaş masaları')+'<p>Oyun masaları odadaki herkesle eşitlenir.</p><div class="sRow">'+sButton('🎲 Tavla','tavla')+sButton('🀄 Okey','okey')+'</div>'+
 (miniState?'<p>Aktif masa · '+(miniState.type==='tavla'?'Tavla':'Okey')+'</p>'+sButton('Masayı aç','table'):'<p>Bir masa kurabilir veya arkadaşının masasına katılabilirsin.</p>');
 }else if(socialPage==='prank'){
 let me=onlineUI.peers.find(p=>p.id===onlineUI.session.id),others=onlineUI.peers.filter(p=>p.id!==me?.id&&p.pose);
@@ -1595,9 +1612,138 @@ function renderSocialFx(vp){
 if(!splashFx)return;let f=(performance.now()-splashFx.at)/700;
 if(f>1.3){fxDots.forEach(e=>e.style.display='none');splashFx=null;return}
 fxDots.forEach((el,i)=>{let q=Math.max(0,Math.min(1,f-i*.012)),a=splashFx.from,b=splashFx.to;
-let x=a.x+(b.x-a.x)*q+Math.sin(i*2.4)*q*.13,z=a.z+(b.z-a.z)*q+Math.cos(i*2.4)*q*.13,y=1.55+Math.sin(q*Math.PI)*.38+(i%3)*.035;
+let x=a.x+(b.x-a.x)*q+Math.sin(i*2.4)*q*.13,z=a.z+(b.z-a.z)*q+Math.cos(i*2.4)*q*.13,y=(a.y??1.55)+((b.y??1.55)-(a.y??1.55))*q+Math.sin(q*Math.PI)*.38+(i%3)*.035;
 place(el,vp,x,y,z,q>0&&q<1);el.style.opacity=String(Math.min(1,(1.3-f)*3))})
 }
+
+</script>
+<script>
+
+const outfits=['#27554b','#69352f','#283e5e','#8a5929'],trim=['#d5af65','#e0bb85','#bd9659','#e6c990'];
+let uniformMeshes=[];
+for(let i=0;i<4;i++){
+characters.push(makeCharacter(7+i));
+verts=[];let col=outfits[i],golden=trim[i];
+for(let side of [-1,1]){
+let x=side*.105;
+quad([side*.018,.12,-.158],[side*.205,.12,-.103],[side*.225,.46,-.095],[side*.075,.55,-.139],[0,0,-1],col);
+quad([side*.018,.12,-.158],[side*.075,.55,-.139],[side*.012,.42,-.165],[side*.008,.16,-.165],[0,0,-1],col);
+tube([side*.075,.55,-.145],[side*.02,.42,-.17],.009,golden);
+box(x,.32,-.156,.065,.018,.018,golden);
+}
+quad([-.20,.13,.112],[.20,.13,.112],[.21,.49,.10],[-.21,.49,.10],[0,0,1],col);
+quad([-.16,.13,-.16],[.16,.13,-.16],[.18,-.21,-.15],[-.18,-.21,-.15],[0,0,-1],col);
+for(let y of [.17,.25,.33,.41])softBall(0,y,-.176,.016,.016,.012,golden);
+tri([-.035,.55,-.17],[.035,.55,-.17],[0,.38,-.18],[0,0,-1],golden);
+if(i===1||i===3){cyl(0,1.00,0,.155,.14,.085,col,18);cyl(0,.958,-.035,.195,.195,.022,golden,18)}
+uniformMeshes.push(upload());verts=[];
+}
+function drawOnlineUniforms(){
+if(!onlineUI.session)return;
+for(let p of onlineUI.peers){if(p.id===onlineUI.session.id||!p.pose)continue;
+let u=Math.max(0,Math.min(3,p.profile?.outfit??0)),m=Math.max(0,Math.min(3,p.profile?.model??0)),lie=p.downUntil>Date.now();
+drawCharacter(7+m,{x:p.pose.x,z:p.pose.z,a:p.pose.yaw,seated:false,lie,lifted:!!p.carriedBy,idle:lie,uniform:u},performance.now()/1000)
+}
+gl.uniformMatrix4fv(modelLoc,false,identity)
+}
+drawOnlinePlayers=drawOnlineUniforms;
+let sharedShards=[],localShards=[],localShardId=0,sweeping=false,lastSweep=0,lastThrow=0,actionBusy=false;
+function receiveShards(v){sharedShards=Array.isArray(v)?v:[]}
+function drawTeaDebris(vp){
+let arr=onlineUI.session?sharedShards:localShards;
+if(arr.length){verts=[];
+for(let s of arr){
+let f=1-(s.clean||0),x=s.x,z=s.z;if(f<=0)continue;
+cyl(x,.012,z,.20*f,.20*f,.008,'#97602b',12);
+for(let i=0;i<7;i++){let a=i*2.399+s.id*.47,r=(.08+(i%3)*.055)*f,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r,d=.035*f;
+tri([xx-d,.022,zz-d],[xx+d,.023,zz],[xx,.024+(i%2)*.025*f,zz+d],[0,1,0],i%2?'#b9d7cf':'#e5eee0')
+}}
+gl.uniformMatrix4fv(modelLoc,false,identity);gl.bindBuffer(gl.ARRAY_BUFFER,movingBuffer);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.DYNAMIC_DRAW);meshDraw({b:movingBuffer,count:verts.length/9});verts=[];
+}
+for(let [id,el] of tagMap){if(!onlineUI.peers.some(p=>p.id===id)){el.remove();tagMap.delete(id)}}
+for(let p of onlineUI.peers){if(p.id===onlineUI.session?.id||!p.pose)continue;
+let el=tagMap.get(p.id);if(!el){el=document.createElement('div');el.className='playerTag';document.body.appendChild(el);tagMap.set(p.id,el)}
+el.textContent=p.profile?.name||'Garson';place(el,vp,p.pose.x,p.downUntil>Date.now()?.65:2.18,p.pose.z,true)
+}
+if(!onlineUI.session){for(let el of tagMap.values())el.remove();tagMap.clear()}
+}
+const tagMap=new Map();
+const extraPanel=document.createElement('div');extraPanel.id='extraPanel';document.body.appendChild(extraPanel);
+const chatToast=document.createElement('div');chatToast.id='chatToast';document.body.appendChild(chatToast);
+const broomView=document.createElement('div');broomView.id='broomView';broomView.innerHTML='<svg viewBox="0 0 140 190"><path d="M109 6 L58 153" stroke="#80502c" stroke-width="9" stroke-linecap="round"/><path d="M109 6 L58 153" stroke="#c08c56" stroke-width="3"/><path d="M25 146 L86 153 L93 181 Q55 190 11 174Z" fill="#c9984b" stroke="#76502e" stroke-width="3"/><path d="M23 150 L87 158" stroke="#73502b" stroke-width="7"/><path d="M25 156 L18 175 M35 157 L30 178 M46 158 L42 180 M56 160 L55 182 M67 160 L70 181 M79 160 L82 179" stroke="#96652e" stroke-width="2"/></svg>';document.body.appendChild(broomView);
+const helpKeys=document.createElement('div');helpKeys.id='keyHelp';helpKeys.textContent='F Çay fırlat · C Süpür · G Kaldır · H Bırak · Enter Sohbet';document.body.appendChild(helpKeys);
+let chatLog=[],extraPage='',savedProfile=null;
+try{savedProfile=JSON.parse(localStorage.getItem('cayPlayerProfile')||'null')}catch{}
+function syncPlayerProfile(){if(onlineUI.session&&savedProfile)post('profile',savedProfile).catch(()=>{})}
+function addChat(v){
+if(!v||typeof v.text!=='string')return;
+chatLog.push({name:String(v.name||'Garson'),text:v.text});if(chatLog.length>40)chatLog.shift();
+let line=document.createElement('p');line.textContent=(v.name||'Garson')+' · '+v.text;chatToast.appendChild(line);
+while(chatToast.children.length>3)chatToast.firstChild.remove();
+setTimeout(()=>line.remove(),6500);if(extraPage==='chat'&&modal==='extra')paintChat()
+}
+function paintChat(){let log=$('chatLog');if(!log)return;log.replaceChildren();for(let m of chatLog){let p=document.createElement('p');p.textContent=m.name+' · '+m.text;log.appendChild(p)}log.scrollTop=log.scrollHeight}
+function closeExtra(){extraPanel.style.display='none';extraPage='';if(modal==='extra'){modal='';lockMouse()}}
+function openExtra(page){
+if(modal||socialDown()||!active)return;
+if(!onlineUI.session){showOnline();return}
+modal='extra';extraPage=page;unlockMouse();extraPanel.style.display='grid';
+if(page==='chat'){
+extraPanel.innerHTML='<section class="extraCard"><div class="sHead"><h2>💬 Oda sohbeti</h2><button id="extraClose">Kapat ✕</button></div><div id="chatLog" role="log"></div><form id="chatForm"><input id="chatInput" maxlength="160" placeholder="Mesajını yaz…" autocomplete="off"><button>Gönder</button></form></section>';
+paintChat();$('chatForm').onsubmit=e=>{e.preventDefault();let el=$('chatInput'),text=el.value.trim();if(!text)return;post('chat',{text}).then(()=>{el.value=''}).catch(e=>toast(e.message,'error'))};$('chatInput').focus();
+}else{
+let pr=savedProfile||onlineUI.peers.find(p=>p.id===onlineUI.session.id)?.profile||{name:'Garson',outfit:0,model:0};
+extraPanel.innerHTML='<section class="extraCard"><div class="sHead"><h2>👔 Garson görünümü</h2><button id="extraClose">Kapat ✕</button></div><form id="profileForm"><label>Oyuncu adı <input id="profileName" maxlength="20" autocomplete="off"></label><label>Üniforma <select id="profileOutfit"><option value="0">Yeşil yelek</option><option value="1">Bordo önlük</option><option value="2">Lacivert yelek</option><option value="3">Kahverengi şapka</option></select></label><label>Yüz modeli <select id="profileModel"><option value="0">Model 1</option><option value="1">Model 2</option><option value="2">Model 3</option><option value="3">Model 4</option></select></label><button>Kaydet</button></form></section>';
+$('profileName').value=pr.name;$('profileOutfit').value=String(pr.outfit);$('profileModel').value=String(pr.model);
+$('profileForm').onsubmit=e=>{e.preventDefault();let name=$('profileName').value.trim();if(!name)return;let v={name,outfit:+$('profileOutfit').value,model:+$('profileModel').value};
+post('profile',v).then(()=>{savedProfile=v;try{localStorage.setItem('cayPlayerProfile',JSON.stringify(v))}catch{}closeExtra();toast('Görünüm kaydedildi.')}).catch(e=>toast(e.message,'error'))}
+}
+$('extraClose').onclick=closeExtra
+}
+let profButton=document.createElement('button');profButton.textContent='👔 Görünüm';toolsBar.appendChild(profButton);profButton.onclick=()=>openExtra('profile');
+let chatButton=document.createElement('button');chatButton.textContent='💬 Sohbet';toolsBar.appendChild(chatButton);chatButton.onclick=()=>openExtra('chat');
+function nearestPeer(down=false){
+let me=onlineUI.session?.id;return onlineUI.peers.filter(v=>v.id!==me&&v.pose&&(v.downUntil>Date.now())===down).sort((a,b)=>Math.hypot(a.pose.x-player.x,a.pose.z-player.z)-Math.hypot(b.pose.x-player.x,b.pose.z-player.z))[0]
+}
+async function keyAction(kind){
+if(actionBusy||socialDown())return;
+let now=performance.now();if(kind==='throw'&&now-lastThrow<1700)return;
+if(kind==='throw')lastThrow=now;
+if(!onlineUI.session){
+if(kind==='throw'){let dx=Math.sin(player.yaw)*Math.cos(player.pitch),dy=Math.sin(player.pitch),dz=-Math.cos(player.yaw)*Math.cos(player.pitch),d=dy<-.001?Math.min(14,1.58/-dy):8;
+let x=Math.max(-7.25,Math.min(7.25,player.x+dx*d)),z=Math.max(-10.35,Math.min(7.25,player.z+dz*d));
+if(localShards.length>=60){toast('Önce camları süpür.');return}
+localShards.push({id:++localShardId,x,z,clean:0});receiveSplash({from:{x:player.x,z:player.z,y:1.58},to:{x,z,y:0}});sound('clink')}
+return
+}
+let target=kind==='lift'?nearestPeer(true):null;if(kind==='lift'&&!target){toast('Yerdeki arkadaşına yaklaş.');return}
+actionBusy=true;try{
+await post('pose',{pose:player});await post('social',{kind,target:target?.id});if(kind==='throw')sound('clink')
+}catch(e){toast(e.message,'error')}finally{actionBusy=false}
+}
+async function sweepTick(){
+let now=performance.now();if(!sweeping||now-lastSweep<320||actionBusy)return;lastSweep=now;
+if(!onlineUI.session){let a=localShards.filter(v=>Math.hypot(v.x-player.x,v.z-player.z)<1.8).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));if(a.length){a[0].clean+=.25;if(a[0].clean>=1)localShards=localShards.filter(v=>v!==a[0])}return}
+actionBusy=true;try{await post('pose',{pose:player});await post('social',{kind:'sweep'})}catch{}finally{actionBusy=false}
+}
+function keyboardTick(){
+if(socialDown()&&modal==='extra'){extraPanel.style.display='none';extraPage='';modal='';unlockMouse()}
+if(!active||modal||socialDown())sweeping=false;
+broomView.style.display=sweeping?'block':'none';helpKeys.style.display=active&&!modal?'block':'none';
+if(sweeping)sweepTick()
+}
+document.addEventListener('keydown',e=>{
+if(modal==='extra'){
+if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeExtra()}else e.stopImmediatePropagation();return
+}
+if(!active||modal||scenePhase||socialDown())return;
+let k=e.key.toLowerCase();if(!['f','c','g','h','enter'].includes(k))return;
+e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+if(k==='c')sweeping=true;else if(k==='enter')openExtra('chat');else keyAction(({f:'throw',g:'lift',h:'drop'})[k])
+},true);
+document.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='c')sweeping=false},true);
+window.addEventListener('blur',()=>sweeping=false);
 
 </script>
 </body></html>

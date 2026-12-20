@@ -131,7 +131,7 @@ export function socialPeers(r){
 let now=Date.now();return [...r.clients.values()].map(c=>{
 let downUntil=c.downUntil>now?c.downUntil:0,carrier=downUntil&&c.carriedBy?r.clients.get(c.carriedBy):null;
 let pose=carrier?.pose?{x:carrier.pose.x+Math.cos(carrier.pose.yaw)*.45,z:carrier.pose.z+Math.sin(carrier.pose.yaw)*.45,yaw:carrier.pose.yaw}:c.pose;
-return {id:c.id,pose,host:c.id===r.host,downUntil,carriedBy:carrier?carrier.id:null}
+return {id:c.id,pose,host:c.id===r.host,profile:c.profile||{name:'Garson',outfit:0,model:0},downUntil,carriedBy:carrier?carrier.id:null}
 })
 }
 export function socialAction(r,c,b){
@@ -158,4 +158,35 @@ export function socialExpire(r){
 let changed=false,now=Date.now();
 for(let c of r.clients.values())if(c.downUntil&&c.downUntil<=now){let carrier=r.clients.get(c.carriedBy);if(carrier?.pose)c.pose={x:carrier.pose.x+Math.cos(carrier.pose.yaw)*.45,z:carrier.pose.z+Math.sin(carrier.pose.yaw)*.45,yaw:carrier.pose.yaw};c.downUntil=0;c.carriedBy=null;changed=true}
 return changed
+}
+
+export function throwTea(r,c){
+let now=Date.now();need(c.pose&&!(c.downUntil>now),'Şu anda çay fırlatamazsın.');
+need(!c.throwAt||now-c.throwAt>=1600,'Biraz bekle.');
+r.shards??=[];need(r.shards.length<60,'Önce yerdeki camları süpür.');
+let p=c.pose,yaw=p.yaw,pitch=p.pitch||0,dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=-Math.cos(yaw)*Math.cos(pitch);
+let limit=14;
+if(dx>1e-5)limit=Math.min(limit,(7.35-p.x)/dx);if(dx< -1e-5)limit=Math.min(limit,(-7.35-p.x)/dx);
+if(dz>1e-5)limit=Math.min(limit,(7.35-p.z)/dz);if(dz< -1e-5)limit=Math.min(limit,(-10.45-p.z)/dz);
+if(dy< -1e-5)limit=Math.min(limit,1.58/-dy);limit=Math.max(.2,limit);
+let hit=null,best=limit;
+for(let t of r.clients.values()){
+if(t.id===c.id||!t.pose||t.downUntil>now||t.immuneUntil>now)continue;
+for(let y of [1.65,1.25,1.0]){
+let vx=t.pose.x-p.x,vy=y-1.58,vz=t.pose.z-p.z,along=vx*dx+vy*dy+vz*dz;
+let d2=vx*vx+vy*vy+vz*vz-along*along;
+if(along>.5&&along<best&&d2<.20){hit=t;best=along}
+}}
+c.throwAt=now;let x=p.x+dx*best,z=p.z+dz*best,y=Math.max(.05,1.58+dy*best);
+if(hit){socialCleanup(r,hit.id);hit.downUntil=now+10000;hit.immuneUntil=now+18000;hit.carriedBy=null;x=hit.pose.x;z=hit.pose.z}
+x=Math.max(-7.25,Math.min(7.25,x));z=Math.max(-10.35,Math.min(7.25,z));
+let shard={id:r.shardSeq=(r.shardSeq||0)+1,x,z,clean:0};r.shards.push(shard);
+return {from:{x:p.x,z:p.z,y:1.58},to:{x,z,y:hit?1.6:y},target:hit?.id||null}
+}
+export function sweepTea(r,c){
+let now=Date.now();need(c.pose&&!(c.downUntil>now),'Şu anda süpüremezsin.');
+if(c.sweepAt&&now-c.sweepAt<200)return false;c.sweepAt=now;
+let close=(r.shards||[]).map(v=>[v,Math.hypot(v.x-c.pose.x,v.z-c.pose.z)]).filter(v=>v[1]<1.8).sort((a,b)=>a[1]-b[1]);
+if(!close.length)return false;let v=close[0][0];v.clean=Math.min(1,v.clean+.25);
+if(v.clean>=1)r.shards=r.shards.filter(a=>a!==v);return true
 }

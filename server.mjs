@@ -1,4 +1,4 @@
-import {miniView,miniAction,miniCleanup,socialPeers,socialAction,socialCleanup,socialExpire} from './social.mjs';
+import {miniView,miniAction,miniCleanup,socialPeers,socialAction,socialCleanup,socialExpire,throwTea,sweepTea} from './social.mjs';
 import http from 'node:http';
 import {randomBytes, randomInt} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -14,7 +14,7 @@ function emit(c,event,data){for(const s of c.streams){try{s.write('event: '+even
 function broadcast(r,e,d){for(const c of r.clients.values())emit(c,e,d)}
 function peers(r){return socialPeers(r)}
 function sendMini(r){for(const c of r.clients.values())emit(c,'mini',miniView(r,c))}
-function add(r){const c={id:token().slice(0,12),token:token(),streams:new Set(),seen:Date.now(),pose:null};r.clients.set(c.id,c);return c}
+function add(r){const c={id:token().slice(0,12),token:token(),streams:new Set(),seen:Date.now(),pose:null,profile:{name:'Garson '+(r.clients.size+1),outfit:r.clients.size%4,model:r.clients.size%4}};r.clients.set(c.id,c);return c}
 function reply(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))}
 async function body(req){let n=0,parts=[];for await(const p of req){n+=p.length;if(n>400000)throw Error('Çok büyük');parts.push(p)}return JSON.parse(Buffer.concat(parts).toString()||'{}')}
 function auth(b){const r=rooms.get(String(b.room||'').toUpperCase());const c=r&&[...r.clients.values()].find(c=>c.token===b.token);if(c)c.seen=Date.now();return [r,c]}
@@ -32,7 +32,7 @@ if(req.method==='GET'&&url.pathname==='/health'){reply(res,200,{ok:true});return
 if(req.method==='GET'&&url.pathname==='/events'){
 const [r,c]=auth(Object.fromEntries(url.searchParams));if(!c){reply(res,403,{error:'Oturum geçersiz.'});return}
 res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
-res.write(': connected\n\n');c.streams.add(res);emit(c,'peers',peers(r));emit(c,'mini',miniView(r,c));if(r.state)emit(c,'state',r.state);
+res.write(': connected\n\n');c.streams.add(res);emit(c,'peers',peers(r));emit(c,'mini',miniView(r,c));emit(c,'shards',r.shards||[]);if(r.state)emit(c,'state',r.state);
 req.on('close',()=>{c.streams.delete(res);c.seen=Date.now()});return
 }
 if(req.method!=='POST'||!url.pathname.startsWith('/api/')){reply(res,404,{error:'Bulunamadı.'});return}
@@ -47,11 +47,28 @@ const c=add(r);reply(res,200,{room:r.code,id:c.id,token:c.token,host:false});bro
 }
 const [r,c]=auth(b);if(!c){reply(res,403,{error:'Oturum geçersiz.'});return}
 if(route==='leave'){remove(r,c);reply(res,200,{ok:true});return}
-if(route==='mini'||route==='social'){
+if(route==='profile'){
+let name=String(b.name||'').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,20);
+if(name)c.profile.name=name;
+if(Number.isInteger(b.outfit)&&b.outfit>=0&&b.outfit<4)c.profile.outfit=b.outfit;
+if(Number.isInteger(b.model)&&b.model>=0&&b.model<4)c.profile.model=b.model;
+broadcast(r,'peers',peers(r));reply(res,200,{ok:true});return
+}
+if(route==='chat'){
+let now=Date.now(),text=String(b.text||'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,160);
+if(!text||c.chatAt&&now-c.chatAt<700){reply(res,400,{error:'Biraz bekleyip tekrar yaz.'});return}
+c.chatAt=now;broadcast(r,'chat',{name:c.profile.name,text});reply(res,200,{ok:true});return
+}
+if(route==='social'&&(b.kind==='throw'||b.kind==='sweep')){
+try{if(b.kind==='throw'){let fx=throwTea(r,c);broadcast(r,'splash',fx);broadcast(r,'peers',peers(r));broadcast(r,'shards',r.shards||[])}
+else if(sweepTea(r,c))broadcast(r,'shards',r.shards||[]);
+reply(res,200,{ok:true})}catch(e){reply(res,400,{error:e.message})}return
+}
+if(route==='mini'||route==='social'){ 
 try{if(route==='mini'){if(c.downUntil>Date.now())throw Error('Şu anda oynayamazsın.');miniAction(r,c,b);sendMini(r)}else{socialAction(r,c,b);if(b.kind==='splash')broadcast(r,'splash',{from:c.pose,to:r.clients.get(b.target).pose});broadcast(r,'peers',peers(r))}reply(res,200,{ok:true,mini:route==='mini'?miniView(r,c):undefined})}catch(e){reply(res,400,{error:e.message})}return
 }
 if(route==='pose'){
-const p=b.pose;if(!(c.downUntil>Date.now())&&p&&[p.x,p.z,p.yaw].every(Number.isFinite)){c.pose={x:Math.max(-8,Math.min(8,p.x)),z:Math.max(-14,Math.min(8,p.z)),yaw:p.yaw};broadcast(r,'peers',peers(r))}
+const p=b.pose;if(!(c.downUntil>Date.now())&&p&&[p.x,p.z,p.yaw].every(Number.isFinite)){c.pose={x:Math.max(-8,Math.min(8,p.x)),z:Math.max(-14,Math.min(8,p.z)),yaw:p.yaw,pitch:Number.isFinite(p.pitch)?Math.max(-1.25,Math.min(1.25,p.pitch)):0};broadcast(r,'peers',peers(r))}
 reply(res,200,{ok:true});return
 }
 if(route==='state'&&c.id===r.host){r.state=b.state;broadcast(r,'state',r.state);reply(res,200,{ok:true});return}
