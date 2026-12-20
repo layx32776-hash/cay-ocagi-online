@@ -1387,7 +1387,7 @@ onlineUI.signature=sig;updateHud();
 }
 async function post(route,data={},session=onlineUI.session){
 let r=await fetch(onlineUI.base+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,room:session?.room??data.room,token:session?.token})});
-let v=await r.json();if(!r.ok)throw Error(v.error||'Bağlantı hatası');return v;
+let v=await r.json();if(!r.ok){if(r.status===403&&v.error==='Oturum geçersiz.'&&session&&onlineUI.session===session)disconnectLocal('Oda kapandı. Yeni bir oda kurabilir veya koda katılabilirsin.');throw Error(v.error||'Bağlantı hatası')}return v;
 }
 async function publish(){if(!onlineUI.session?.host||onlineUI.publishing)return;onlineUI.publishing=true;
 try{await post('state',{state:snapshot()})}catch(e){console.warn('Eşitleme',e)}finally{onlineUI.publishing=false}}
@@ -1461,7 +1461,7 @@ ev.addEventListener('splash',e=>receiveSplash(JSON.parse(e.data)));
 ev.addEventListener('shards',e=>receiveShards(JSON.parse(e.data)));
 ev.addEventListener('chat',e=>addChat(JSON.parse(e.data)));
 ev.addEventListener('closed',e=>disconnectLocal(JSON.parse(e.data).message));
-ev.onerror=()=>{if(onlineUI.session)onlineStatus.textContent='Bağlantı yeniden deneniyor…'};
+ev.onerror=()=>{if(onlineUI.events!==ev)return;if(ev.readyState===EventSource.CLOSED){disconnectLocal('Oda bağlantısı kapandı.');return}if(onlineUI.session)onlineStatus.textContent='Bağlantı yeniden deneniyor…'};
 ev.onopen=()=>{syncPlayerProfile();onlineStatus.textContent='Bağlandı · Oda '+s.room;updateOnlineLabel()};
 }
 const onlineBox=document.createElement('div');onlineBox.id='onlineBox';onlineBox.style.cssText='display:none;position:fixed;inset:0;z-index:20;background:#160f09bb;place-items:center;pointer-events:auto';
