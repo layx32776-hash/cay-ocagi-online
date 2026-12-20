@@ -20,7 +20,31 @@
 .furnPreview{height:54px;border-radius:9px;margin:5px 0;background:linear-gradient(135deg,#845134,#d1a467);display:grid;place-items:center;font-size:28px}
 .furnPreview.lv1{background:linear-gradient(135deg,#365950,#bb9055)}.furnPreview.lv2{background:linear-gradient(135deg,#d4c3a3,#913f34)}
 .foodPreview{width:108px;height:65px;margin:3px auto}.foodPreview svg{width:100%;height:100%;display:block}
-</style></head>
+</style>
+<style>
+#socialPanel{display:none;position:fixed;inset:0;z-index:24;background:#1b100bc9;place-items:center;pointer-events:auto}
+#socialPanel .socialSheet{width:min(850px,96vw);max-height:92vh;overflow:auto;padding:20px;border:2px solid #ad814b;border-radius:18px;background:linear-gradient(140deg,#493020,#24170f);color:#ffe4b3;box-shadow:0 12px 48px #0009}
+#socialPanel h2{font-family:Georgia,serif;margin:0;color:#ffda91}#socialPanel button,#socialPanel select{background:#49301c;color:#ffe2a4;border:1px solid #ad814b;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;margin:3px}
+#socialPanel button:disabled{opacity:.45;cursor:default}#socialPanel .sHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#socialPanel .sRow{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:8px 0}
+#socialPanel .sBoard{background:#814727;padding:10px;border:5px solid #492714;border-radius:12px;box-shadow:inset 0 0 18px #3b180d88}
+#socialPanel .sPoints{display:grid;grid-template-columns:repeat(6,minmax(20px,1fr)) 26px repeat(6,minmax(20px,1fr));gap:1px}
+#socialPanel .sPoint{height:clamp(80px,17vh,155px);margin:0;padding:1px;position:relative;border:0;border-radius:2px;background:#a56a39;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#socialPanel .sPoint:before{content:'';position:absolute;inset:0;background:#e8bb78;clip-path:polygon(0 0,100% 0,50% 100%)}
+#socialPanel .sPoint.alt:before{background:#593021}#socialPanel .sPoint.bottom{flex-direction:column-reverse}
+#socialPanel .sPoint.bottom:before{transform:rotate(180deg)}#socialPanel .sPoint.chosen{outline:3px solid #fff195;z-index:2}
+#socialPanel .sPoint.legal{box-shadow:inset 0 0 0 3px #91db83}
+#socialPanel .sNum{position:relative;font-size:10px;color:#ffedc1;text-shadow:0 1px 3px #000}
+#socialPanel .checker{position:relative;width:clamp(14px,3vw,34px);height:clamp(14px,3vw,34px);border-radius:50%;flex:none;margin-top:-2px;border:2px solid #70512f;box-shadow:inset 0 0 0 2px #fff3,0 1px 3px #24130799}
+#socialPanel .white{background:radial-gradient(circle at 35% 30%,#fff5d2,#c79e60)}#socialPanel .black{background:radial-gradient(circle at 35% 30%,#705145,#261b17)}
+#socialPanel .sBar{background:#4c2817;border-radius:3px}
+#socialPanel .sTiles{display:flex;flex-wrap:wrap;gap:4px;padding:12px;background:#764b2e;border-radius:10px}
+#socialPanel .sTile{font:900 22px Georgia,serif;background:linear-gradient(#fff4d9,#d5be91);border:2px solid #b89b6d;min-width:36px;height:48px;padding:4px;margin:1px;box-shadow:0 3px 0 #8c734d}
+#socialPanel .sTile.chosen{transform:translateY(-6px);outline:2px solid #8ee083}#socialPanel .sTile.wild{border-color:#ed9f28}
+#socialStatus{display:none;position:fixed;z-index:22;top:20%;left:50%;transform:translateX(-50%);background:#492717eb;color:#ffe3a8;border:1px solid #e8a751;border-radius:14px;padding:12px 20px;text-align:center;pointer-events:none;font-weight:800}
+#socialSplash{display:none;position:fixed;z-index:21;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#d8984315 35%,#ad582b70);box-shadow:inset 0 0 90px #a45c2d88}
+</style>
+</head>
 <body>
 <canvas id="game"></canvas>
 <div id="hud"><div id="markers"></div><div id="stats" class="panel"><div class="brand">☕ Çay Ocağı</div><div class="divider"></div><div><div class="label">PUAN</div><div id="score" class="value">0</div></div><div><div class="label">SÜRE</div><div id="time" class="value">2:00</div></div></div>
@@ -466,7 +490,8 @@ function rotateY(a){return modelMatrix(0,0,0,a)}
 function drawCharacter(k,p,clock){
 let m=characters[k],rise=p.rise??(p.seated?0:1),walk=p.seated||p.idle||p.rise!==undefined?0:Math.sin(clock*(p.cane?4:7)+k)*(p.cane?.55:1),hip=.61+.30*rise+Math.abs(walk)*.018;
 let scale=p.scale||1;if(!p.seated)hip*=p.rise!==undefined?1-(1-scale)*p.rise:scale;
-let root=mul(modelMatrix(p.x,hip,p.z,p.a),new Float32Array([scale,0,0,0,0,scale,0,0,0,0,scale,0,0,0,0,1]));
+if(p.lie)hip=p.lifted?.95:.24;
+let root=mul(mul(modelMatrix(p.x,hip,p.z,p.a),rotateX(p.lie?Math.PI/2:0)),new Float32Array([scale,0,0,0,0,scale,0,0,0,0,scale,0,0,0,0,1]));
 function part(mesh,matrix){gl.uniformMatrix4fv(modelLoc,false,matrix);meshDraw(mesh)}
 part(m.body,root);
 part(m.head,mul(mul(root,translation(0,.60,0)),rotateY(p.seated?(p.talk||0)+Math.sin(performance.now()*.00065+k)*.12:0)));
@@ -1262,7 +1287,7 @@ if(active&&!online.guest&&scenePhase&&scenePhase!=='draining'){sceneLeft=Math.ma
 sceneBanner.style.display=active&&scenePhase?'block':'none';sceneBanner.textContent=scenePhase==='opening'?'Günaydın · Kepenkler açılıyor':scenePhase==='draining'?'Misafirler son yudumlarını alıyor':'Kapanış · İyi akşamlar';
 if(active&&!online.guest&&!scenePhase){nextRing-=dt;if(nextRing<=0){phoneAt=performance.now();nextRing=28+Math.random()*20;sound('bell')}if(radioOn){radioClock-=dt;if(radioClock<=0){sound('radio');radioClock=12}}remaining=Math.max(0,remaining-dt);if(remaining<=0){beginDrain()}
 if(active&&!online.guest&&!scenePhase){tickDiners(dt);tickStaff(dt);for(let s of slots){let r=recipe(s.id),speed=Math.pow(.85,up.heat),before=s.elapsed;s.elapsed+=dt/speed;if(before<r.sec&&s.elapsed>=r.sec){sound('ready');toast(r.name+' tam kıvamında!')}}
-if(!modal){if(keys.arrowleft)player.yaw-=dt*1.8;if(keys.arrowright)player.yaw+=dt*1.8;
+if(!modal&&!socialDown()){if(keys.arrowleft)player.yaw-=dt*1.8;if(keys.arrowright)player.yaw+=dt*1.8;
 let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d?1:0)-(keys.a?1:0),n=Math.hypot(f,s)||1,dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)/n*dt*3.3,dz=(-Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)/n*dt*3.3;
 if(!blocked(player.x+dx,player.z))player.x+=dx;if(!blocked(player.x,player.z+dz))player.z+=dz}
 orders.forEach(o=>{if(o.left>0){if(o.arrive<arrivalLimit(o)){let next=o.arrive+dt;if((o.members||[{}]).some((m,j)=>{let cross=2.1*walkRate(o)+j*.85;return o.arrive<cross&&next>=cross})){bellAt=performance.now();sound('bell')}o.arrive=Math.min(arrivalLimit(o),next);return}o.left-=dt;if(o.left<=0){o.left=0;o.delay=5+Math.random()*8;combo=0;if(Math.random()<.35){let [x,z]=tables[orders.indexOf(o)];spillAt(x-1.35,z+.35)}sound('error');toast('Bir müşteri beklemekten vazgeçti.','error')}}else o.delay-=dt});
@@ -1270,7 +1295,7 @@ spawnClock-=dt;if(spawnClock<=0){let phase=remaining>105?'morning':remaining>45?
 let count=orders.filter(o=>o.left>0).length;for(let i=0;i<orders.length&&count<limit;i++)if(!orders[i].left&&orders[i].delay<=0&&!diners.some(d=>d.i===i)){spawn(i);count++}spawnClock=phase==='noon'?2:5;
 let phaseName=phase==='morning'?'Sabah kahvaltısı':phase==='noon'?'Öğle kalabalığı':'Akşamüstü';$('phaseLabel').textContent='Gün '+day+' · '+phaseName}
 }}
-if(active&&online.guest&&!scenePhase&&!modal){
+if(active&&online.guest&&!scenePhase&&!modal&&!socialDown()){
 if(keys.arrowleft)player.yaw-=dt*1.8;if(keys.arrowright)player.yaw+=dt*1.8;
 let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d?1:0)-(keys.a?1:0),n=Math.hypot(f,s)||1,dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)/n*dt*3.3,dz=(-Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)/n*dt*3.3;
 if(!blocked(player.x+dx,player.z))player.x+=dx;if(!blocked(player.x,player.z+dz))player.z+=dz}
@@ -1278,7 +1303,7 @@ let ratio=graphicsRatio(t),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=
 beginGraphics(w,h,t);
 let frac=1-remaining/150,even=Math.max(0,(frac-.65)/.35);gl.clearColor(.64+even*.10,.75-even*.14,.79-even*.22,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
 if(tintLoc){let morning=Math.max(0,1-frac/.3);gl.uniform3f(tintLoc,1,1-morning*.055-even*.12,1-morning*.13-even*.2)}
-let vp=camera(player.x,1.58,player.z,player.yaw,player.pitch,w/h);gl.uniformMatrix4fv(u,false,vp);movingScene();presentGraphics(w,h);
+let vp=camera(player.x,socialDown()?.32:1.58,player.z,player.yaw,player.pitch,w/h);gl.uniformMatrix4fv(u,false,vp);movingScene();presentGraphics(w,h);renderSocialFx(vp);
 tables.forEach(([x,z],i)=>{let el=tablesMarkers[i],o=orders[i];el.textContent=o?.left>0?(o.arrive<arrivalLimit(o)?'Yerleşiyor':(o.ashRequest&&!o.ashReady?'Küllük rica ederim':recipe(o.id).icon+' Masa '+(i+1))):'';place(el,vp,x,2.13,z,o?.left>0)});
 Object.entries(staffMarks).forEach(([key,el])=>{let a=staffActors[key];place(el,vp,a.x,2.08,a.z,!!hired[key]&&!scenePhase)});
 chatMarks.forEach((el,i)=>{let o=orders[i],m=o?.members?.[0],on=!!o?.left&&o.arrive>=arrivalLimit(o)&&o.members?.length>1;
@@ -1394,14 +1419,14 @@ function discardTray(){if(online.guest&&!remoteFlag){sendAction({type:'discard'}
 function drawOnlinePlayers(){
 if(!onlineUI.session)return;
 for(let p of onlineUI.peers){if(p.id===onlineUI.session.id||!p.pose)continue;
-drawCharacter(p.host?0:2,{x:p.pose.x,z:p.pose.z,a:p.pose.yaw,seated:false},performance.now()/1000);
+drawCharacter(p.host?0:2,{x:p.pose.x,z:p.pose.z,a:p.pose.yaw,seated:false,lie:p.downUntil>Date.now(),lifted:!!p.carriedBy,idle:p.downUntil>Date.now()},performance.now()/1000);
 }
 gl.uniformMatrix4fv(modelLoc,false,identity);
 }
 movingScene=function(){original.movingScene();drawOnlinePlayers()};
 function tickOnline(t){
-if(!onlineUI.session)return;
-if(t-onlineUI.lastPose>140){onlineUI.lastPose=t;post('pose',{pose:player}).catch(()=>{})}
+socialTick();if(!onlineUI.session)return;
+if(!socialDown()&&t-onlineUI.lastPose>140){onlineUI.lastPose=t;post('pose',{pose:player}).catch(()=>{})}
 if(onlineUI.session.host&&t-onlineUI.lastPublish>180){onlineUI.lastPublish=t;publish()}
 }
 function disconnectLocal(message){
@@ -1416,6 +1441,8 @@ onlineUI.events=ev;
 ev.addEventListener('peers',e=>{onlineUI.peers=JSON.parse(e.data)});
 ev.addEventListener('state',e=>{if(online.guest)applyState(JSON.parse(e.data))});
 ev.addEventListener('command',e=>handleCommand(JSON.parse(e.data)));
+ev.addEventListener('mini',e=>receiveMini(JSON.parse(e.data)));
+ev.addEventListener('splash',e=>receiveSplash(JSON.parse(e.data)));
 ev.addEventListener('closed',e=>disconnectLocal(JSON.parse(e.data).message));
 ev.onerror=()=>{if(onlineUI.session)onlineStatus.textContent='Bağlantı yeniden deneniyor…'};
 ev.onopen=()=>{onlineStatus.textContent='Bağlandı · Oda '+s.room;updateOnlineLabel()};
@@ -1449,6 +1476,128 @@ $('leaveRoom').onclick=async()=>{try{await post('leave')}catch{}onlineBox.style.
 let onlineBtn=document.createElement('button');onlineBtn.textContent='🌐 Çevrimiçi';toolsBar.appendChild(onlineBtn);onlineBtn.onclick=showOnline;
 let onlineStart=document.createElement('button');onlineStart.textContent='🌐 Arkadaşlarla oyna';onlineStart.style.marginLeft='8px';$('card').appendChild(onlineStart);onlineStart.onclick=showOnline;
 document.addEventListener('keydown',e=>{if(onlineBox.style.display==='grid'&&e.key==='Escape'){e.stopImmediatePropagation();$('closeOnline').click()}},true);
+
+</script>
+<script>
+
+const socialPanel=document.createElement('div');socialPanel.id='socialPanel';document.body.appendChild(socialPanel);
+const socialStatus=document.createElement('div');socialStatus.id='socialStatus';document.body.appendChild(socialStatus);
+const socialSplash=document.createElement('div');socialSplash.id='socialSplash';document.body.appendChild(socialSplash);
+let miniState=null,socialPage='menu',chosenPoint=null,chosenTile=null,selectedTarget='',socialLastDown='',socialSeen=new Set(),socialBusy=false;
+function socialDown(){let me=onlineUI.session?.id;return !!me&&onlineUI.peers.some(p=>p.id===me&&p.downUntil>Date.now())}
+function socialTick(){
+if(!onlineUI.session){socialStatus.style.display=socialSplash.style.display='none';socialLastDown='';socialSeen.clear();return}
+let now=Date.now(),me=onlineUI.peers.find(p=>p.id===onlineUI.session.id),down=me?.downUntil>now;
+for(let p of onlineUI.peers)if(p.downUntil>now){let key=p.id+':'+p.downUntil;if(!socialSeen.has(key)){socialSeen.add(key);if(p.id!==me?.id&&p.pose&&Math.hypot(player.x-p.pose.x,player.z-p.pose.z)<5)toast('☕ Çay şakası!')}}
+if(socialSeen.size>100)socialSeen.clear();
+if(down){
+let key=String(me.downUntil);if(key!==socialLastDown){socialLastDown=key;keys={};unlockMouse();if(modal==='social'){socialPanel.style.display='none';modal=''}else if(modal&&modal!=='summary'){closePanel();unlockMouse()}toast('☕ Çay şakası!')}
+keys={};if(me.pose){player.x=me.pose.x;player.z=me.pose.z}
+socialStatus.textContent=(me.carriedBy?'Taşınıyorsun':'Yerde dinleniyorsun')+' · '+Math.ceil((me.downUntil-now)/1000)+' sn';
+socialStatus.style.display=socialSplash.style.display='block';
+}else{socialLastDown='';socialStatus.style.display=socialSplash.style.display='none'}
+}
+function openSocial(){
+if(!onlineUI.session){showOnline();toast('Önce çevrimiçi bir odaya katıl.');return}
+if(socialDown()||modal)return;
+modal='social';socialPage='menu';chosenPoint=chosenTile=null;unlockMouse();socialPanel.style.display='grid';renderSocial()
+}
+function closeSocial(){socialPanel.style.display='none';if(modal==='social'){modal='';lockMouse()}}
+async function socialPost(route,data){
+if(socialBusy)return;socialBusy=true;
+try{let v=await post(route,data);if(route==='mini')receiveMini(v.mini)}catch(e){toast(e.message||'İşlem yapılamadı.','error')}finally{socialBusy=false}
+}
+function receiveMini(v){miniState=v;chosenPoint=chosenTile=null;if(modal==='social'&&socialPage==='table')renderSocial()}
+function socialLabel(i){return 'Oyuncu '+(i+1)}
+function socialHead(title){return '<div class="sHead"><h2>'+title+'</h2><button data-s="close">Kapat ✕</button></div>'}
+function sButton(label,act,disabled=false){return '<button data-s="'+act+'" '+(disabled?'disabled':'')+'>'+label+'</button>'}
+function renderSocial(){
+let content='';
+if(socialPage==='menu'){
+content=socialHead('Arkadaş masaları')+'<p>Oyun masaları odadaki herkesle eşitlenir.</p><div class="sRow">'+sButton('🎲 Tavla','tavla')+sButton('🀄 Okey','okey')+sButton('☕ Çay şakası','prank')+'</div>'+
+(miniState?'<p>Aktif masa · '+(miniState.type==='tavla'?'Tavla':'Okey')+'</p>'+sButton('Masayı aç','table'):'<p>Bir masa kurabilir veya arkadaşının masasına katılabilirsin.</p>');
+}else if(socialPage==='prank'){
+let me=onlineUI.peers.find(p=>p.id===onlineUI.session.id),others=onlineUI.peers.filter(p=>p.id!==me?.id&&p.pose);
+let options=others.map((p,i)=>'<option value="'+p.id+'">'+socialLabel(onlineUI.peers.indexOf(p))+' · '+(p.downUntil>Date.now()?'Yerde':'Ayakta')+'</option>').join('');
+content=socialHead('☕ Çay şakası')+'<p>Arkadaşına yaklaş. Şaka sonrası 10 saniye yerde kalır. Yerdeki arkadaşını taşıyıp bırakabilirsin.</p>'+
+'<div class="sRow"><select id="socialTarget">'+options+'</select>'+sButton('Çay fırlat','splash',!others.length)+sButton('Kaldır','lift',!others.length)+sButton('Bırak','drop')+'</div>'+sButton('Geri','menu');
+}else if(!miniState){socialPage='menu';return renderSocial()}
+else{
+let m=miniState,me=m.me,owner=m.owner===onlineUI.session.id,kind=m.type;
+content=socialHead(kind==='tavla'?'🎲 Tavla':'🀄 Okey')+'<p>'+m.seats.map((v,i)=>socialLabel(i)+(v.bot?' (bot)':'')+(i===me?' · sen':'')).join(' · ')+'</p>';
+if(m.status==='lobby'){
+content+='<p>Oyuncuların katılması bekleniyor.'+(kind==='okey'?' Başlarken boş koltuklara bot eklenir.':' Tavla iki kişiliktir.')+'</p><div class="sRow">'+
+sButton('Katıl','join',me>=0||m.seats.length>=(kind==='tavla'?2:4))+
+(owner?sButton('Başlat','start',m.seats.length<2):'')+sButton('Masadan ayrıl','leave',me<0)+'</div>';
+}else if(kind==='tavla')content+=tavBoard(m);
+else content+=okeyBoard(m);
+if(m.status==='done')content+='<p><b>'+(m.winner!==null?socialLabel(m.winner)+' kazandı!':m.message||'Oyun bitti.')+'</b></p>';
+if(m.status!=='lobby')content+='<div class="sRow">'+sButton('Masayı kapat / ayrıl','leave',me<0)+'</div>';
+content+=sButton('Masalara dön','menu');
+}
+socialPanel.innerHTML='<section class="socialSheet">'+content+'</section>'
+}
+function tavBoard(m){
+let g=m.game,legal=g.legal||[],my=m.me===g.turn&&m.status==='playing',dest=new Set(legal.filter(v=>v.from===chosenPoint).map(v=>v.to));
+function point(i,bottom){
+let n=g.board[i],count=Math.abs(n),from=legal.some(v=>v.from===i),cls='sPoint '+(i%2?'alt ':'')+(bottom?'bottom ':'')+(chosenPoint===i?'chosen ':'')+(dest.has(i)||from?'legal ':'');
+return '<button class="'+cls+'" data-point="'+i+'" aria-label="Hane '+(i+1)+'"><span class="sNum">'+(i+1)+'</span>'+Array.from({length:Math.min(count,5)},(_,k)=>'<i class="checker '+(n>0?'white':'black')+'">'+(k===4&&count>5?count:'')+'</i>').join('')+'</button>'
+}
+function row(ids,bottom){return '<div class="sPoints">'+ids.slice(0,6).map(i=>point(i,bottom)).join('')+'<button class="sBar '+(chosenPoint===-1?'chosen':'')+'" data-point="-1" title="Kırık">●</button>'+ids.slice(6).map(i=>point(i,bottom)).join('')+'</div>'}
+return '<div class="sBoard">'+row(Array.from({length:12},(_,i)=>12+i),false)+row(Array.from({length:12},(_,i)=>11-i),true)+'</div>'+
+'<div class="sRow"><b>'+ (my?'Sıra sende':'Rakibin sırası')+'</b> · Zar '+(g.dice.length?g.dice.join(' + '):'—')+' · Kırık '+g.bar.join('/')+' · Toplanan '+g.off.join('/')+
+sButton('Zar at','roll',!my||g.rolled)+sButton('Taşı topla','off',!my||!dest.has(-2))+'</div><p>Taşını, ardından yeşil çerçeveli hedefi seç. Kırık taşı ortadaki çubuktan oyuna sok.</p>'
+}
+const tileColors=['#b52c32','#242930','#1d60b6','#c46c16'];
+function tileMarkup(t,select=false){if(!t)return '—';return '<button class="sTile '+(t.wild?'wild ':'')+(chosenTile===t.id?'chosen':'')+'" '+(select?'data-tile="'+t.id+'"':'disabled')+' style="color:'+tileColors[t.c]+';opacity:1">'+(t.fake?'★':t.n)+'</button>'}
+function okeyBoard(m){
+let g=m.game,my=m.me===g.turn&&m.status==='playing',prev=(m.me+3)%4;
+let hand=[...g.hand].sort((a,b)=>a.c-b.c||a.n-b.n||a.id-b.id);
+return '<div class="sRow"><b>'+(my?'Sıra sende':socialLabel(g.turn)+' oynuyor')+'</b> · Kapalı taş '+g.stock+' · Gösterge '+tileMarkup(g.indicator)+'</div>'+
+'<p>Taş sayıları · '+g.counts.map((n,i)=>socialLabel(i)+': '+n).join(' · ')+'</p><div class="sRow">Önceki oyuncunun attığı '+tileMarkup(g.discards[prev])+'</div>'+
+'<div class="sRow">'+sButton('Kapalı taş çek','draw',!my||g.phase!=='draw')+sButton('Atılan taşı al','drawDiscard',!my||g.phase!=='draw'||!g.discards[prev])+'</div>'+
+'<p>Elin · ★ sahte okey, altın çerçeve gerçek okey</p><div class="sTiles">'+hand.map(t=>tileMarkup(t,true)).join('')+'</div>'+
+'<div class="sRow">'+sButton('Taşı at','discard',!my||g.phase!=='discard'||chosenTile===null)+sButton('Bitir','finish',!my||g.phase!=='discard'||chosenTile===null)+'</div><p>Seri veya aynı sayıdan farklı renkli gruplar oluştur. Bitirmek için son taşı seçip Bitir’e bas.</p>'
+}
+function tavMove(to){
+let v=miniState?.game?.legal?.find(x=>x.from===chosenPoint&&x.to===to);
+if(v){socialPost('mini',{kind:'move',...v});return true}return false
+}
+socialPanel.addEventListener('click',e=>{
+let b=e.target.closest('button');if(!b||b.disabled)return;
+if(b.dataset.point!==undefined){let i=+b.dataset.point;if(chosenPoint!==null&&tavMove(i))return;
+if(miniState?.game?.legal?.some(v=>v.from===i)){chosenPoint=i;renderSocial()}return}
+if(b.dataset.tile!==undefined){chosenTile=+b.dataset.tile;renderSocial();return}
+let a=b.dataset.s;if(!a)return;
+if(a==='close'){closeSocial();return}
+if(a==='menu'){socialPage='menu';renderSocial();return}
+if(a==='prank'){socialPage='prank';renderSocial();return}
+if(a==='table'){socialPage='table';renderSocial();return}
+if(a==='tavla'||a==='okey'){
+if(miniState){if(miniState.type!==a){toast('Önce mevcut masadan ayrılın.');return}socialPage='table';renderSocial();return}
+socialPage='table';socialPost('mini',{kind:'create',type:a}).then(renderSocial);return}
+if(['splash','lift','drop'].includes(a)){socialPost('social',{kind:a,target:$('socialTarget')?.value});return}
+if(a==='off'){tavMove(-2);return}
+let kind=({drawDiscard:'draw',draw:'draw'})[a]||a;
+socialPost('mini',{kind,source:a==='drawDiscard'?'discard':'stock',id:chosenTile}).then(()=>{if(a==='leave'){socialPage='menu';renderSocial()}})
+});
+let socialButton=document.createElement('button');socialButton.textContent='🎲 Arkadaş masaları';toolsBar.appendChild(socialButton);socialButton.onclick=openSocial;
+document.addEventListener('keydown',e=>{
+if(socialDown()){e.preventDefault();e.stopImmediatePropagation();return}
+if(modal==='social'){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeSocial()}else e.stopImmediatePropagation()}
+},true);
+for(let ev of ['mousemove','pointerdown','click','touchstart'])document.addEventListener(ev,e=>{if(socialDown()){e.preventDefault();e.stopImmediatePropagation()}}, {capture:true,passive:false});
+
+let splashFx=null,fxDots=[];
+for(let i=0;i<13;i++){let e=document.createElement('div');e.style.cssText='display:none;position:fixed;z-index:19;pointer-events:none;width:9px;height:13px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffdc87,#b96319 70%);box-shadow:0 0 5px #ffc16a';document.body.appendChild(e);fxDots.push(e)}
+function receiveSplash(v){if(v?.from&&v?.to)splashFx={...v,at:performance.now()}}
+function renderSocialFx(vp){
+if(!splashFx)return;let f=(performance.now()-splashFx.at)/700;
+if(f>1.3){fxDots.forEach(e=>e.style.display='none');splashFx=null;return}
+fxDots.forEach((el,i)=>{let q=Math.max(0,Math.min(1,f-i*.012)),a=splashFx.from,b=splashFx.to;
+let x=a.x+(b.x-a.x)*q+Math.sin(i*2.4)*q*.13,z=a.z+(b.z-a.z)*q+Math.cos(i*2.4)*q*.13,y=1.55+Math.sin(q*Math.PI)*.38+(i%3)*.035;
+place(el,vp,x,y,z,q>0&&q<1);el.style.opacity=String(Math.min(1,(1.3-f)*3))})
+}
 
 </script>
 </body></html>
